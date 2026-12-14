@@ -700,7 +700,8 @@ struct FileListView: View {
             onPause: { pauseUpload() },
             onResume: { resumeUpload() },
             onCancel: {
-                // Show confirmation alert instead of directly cancelling
+                // Pause upload first, then show confirmation alert
+                pauseUpload()
                 showingUploadCancelConfirm = true
             },
             nextUploadInQueue: { nextUploadInQueue() }
@@ -892,10 +893,14 @@ struct FileListView: View {
         .modifier(UploadCancelConfirmAlert(
             isPresented: $showingUploadCancelConfirm,
             pendingCount: pendingUploads,
-            cancelAction: {
-                notifyTransferState(TransferType.upload, TransferStatus.cancelled)
+            onConfirm: {
+                // User chose "Continue" - cancel the upload entirely
                 transferState.isTransferCancelled = true
-                cancelUpload(fileHandle: nil, statusText: nil)
+                cancelUpload(fileHandle: nil, statusText: "❌ Upload cancelled")
+            },
+            onCancel: {
+                // User chose "Cancel" - resume the upload
+                resumeUpload()
             }
         ))
         .modifier(RenameAlert(
