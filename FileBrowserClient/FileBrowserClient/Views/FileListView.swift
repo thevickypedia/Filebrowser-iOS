@@ -33,6 +33,8 @@ struct FileListView: View {
     @State private var isSharing = false
     @State private var sharePath: FileItem?
 
+    @State private var showingUploadCancelConfirm = false
+
     @State private var hideDotfiles = false
     @State private var redirectAfterCopyMove = false
     @State private var showingSettings = false
@@ -698,9 +700,8 @@ struct FileListView: View {
             onPause: { pauseUpload() },
             onResume: { resumeUpload() },
             onCancel: {
-                notifyTransferState(TransferType.upload, TransferStatus.cancelled)
-                transferState.isTransferCancelled = true
-                cancelUpload(fileHandle: nil, statusText: nil)
+                // Show confirmation alert instead of directly cancelling
+                showingUploadCancelConfirm = true
             },
             nextUploadInQueue: { nextUploadInQueue() }
         )
@@ -887,6 +888,15 @@ struct FileListView: View {
             isPresented: $showingDeleteConfirm,
             selectedCount: selectedItems.count,
             deleteAction: { deleteSelectedItems() }
+        ))
+        .modifier(UploadCancelConfirmAlert(
+            isPresented: $showingUploadCancelConfirm,
+            pendingCount: pendingUploads,
+            cancelAction: {
+                notifyTransferState(TransferType.upload, TransferStatus.cancelled)
+                transferState.isTransferCancelled = true
+                cancelUpload(fileHandle: nil, statusText: nil)
+            }
         ))
         .modifier(RenameAlert(
             isPresented: $isRenaming,

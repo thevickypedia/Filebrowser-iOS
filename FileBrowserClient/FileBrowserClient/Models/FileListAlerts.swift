@@ -63,6 +63,21 @@ struct DeleteConfirmAlert: ViewModifier {
     }
 }
 
+struct UploadCancelConfirmAlert: ViewModifier {
+    @Binding var isPresented: Bool
+    var pendingCount: Int
+    var cancelAction: () -> Void
+
+    func body(content: Content) -> some View {
+        content.alert("Cancel Upload?", isPresented: $isPresented) {
+            Button("Continue", role: .destructive, action: cancelAction)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Are you sure you want to cancel \(pendingCount) uploads?")
+        }
+    }
+}
+
 struct RenameAlert: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var renameInput: String
