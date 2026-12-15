@@ -47,6 +47,8 @@ struct ContentView: View {
     @AppStorage("verboseLogging") private var verboseLogging = false
     @State private var chunkSizeText: String = "1"
 
+    @State private var customHeaders: [CustomHeader] = CustomHeaderStore.shared.headers
+
     @State private var backgroundLogin: BackgroundLogin?
 
     private var baseRequest: Request {
@@ -92,7 +94,8 @@ struct ContentView: View {
             chunkSize: chunkSize,
             logOption: logOption,
             logLevel: logLevel,
-            verboseLogging: verboseLogging
+            verboseLogging: verboseLogging,
+            customHeaders: customHeaders
         )
         let cacheExtensions = getCacheExtensions(advancedSettings: advancedSettings, extensionTypes: extensionTypes)
         NavigationStack(path: $pathStack) {
@@ -300,7 +303,8 @@ struct ContentView: View {
                     chunkSize: $chunkSize,
                     logOption: $logOption,
                     logLevel: $logLevel,
-                    verboseLogging: $verboseLogging
+                    verboseLogging: $verboseLogging,
+                    customHeaders: $customHeaders
                 )
                 .onAppear {
                     chunkSizeText = String(chunkSize)

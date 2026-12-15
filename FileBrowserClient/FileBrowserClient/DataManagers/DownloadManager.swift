@@ -38,6 +38,12 @@ final class DownloadManager: NSObject, URLSessionDownloadDelegate {
         if let authToken = token {
             req.setValue(authToken, forHTTPHeaderField: "X-Auth")
         }
+        // Apply session-wide custom headers (call-site headers win on collision)
+        for header in CustomHeaderStore.shared.asRequestHeaders() {
+            if req.value(forHTTPHeaderField: header.key) == nil {
+                req.setValue(header.value, forHTTPHeaderField: header.key)
+            }
+        }
         let task = session.downloadTask(with: req)
         records[id] = DownloadRecord(task: task, progress: progress, completion: completion)
         task.resume()

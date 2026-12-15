@@ -21,6 +21,13 @@ struct MediaPlayerView: View {
     let token: String
     let displayFullScreen: Bool
 
+    /// Session-wide custom headers merged with the required X-Auth header (X-Auth wins on collision).
+    private var httpHeaders: [String: String] {
+        var headers = CustomHeaderStore.shared.merged(into: [:])
+        headers["X-Auth"] = token
+        return headers
+    }
+
     // Display as alerts
     @State private var errorTitle: String?
     @State private var errorMessage: String?
@@ -308,7 +315,7 @@ struct MediaPlayerView: View {
             let asset = AVURLAsset(
                 url: url,
                 options: [
-                    "AVURLAssetHTTPHeaderFieldsKey": ["X-Auth": token]
+                    "AVURLAssetHTTPHeaderFieldsKey": self.httpHeaders
                 ]
             )
             // Load the metadata asynchronously

@@ -100,6 +100,10 @@ class Request {
 
         var request = URLRequest(url: requestURL)
         request.httpMethod = method.rawValue
+        // Custom headers from session settings first, so call-site headers always win on collision
+        for header in CustomHeaderStore.shared.asRequestHeaders() {
+            request.setValue(header.value, forHTTPHeaderField: header.key)
+        }
         request.setValue(contentType.rawValue, forHTTPHeaderField: "Content-Type")
         if !token.isEmpty {
             request.setValue(token, forHTTPHeaderField: "X-Auth")

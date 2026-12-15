@@ -150,6 +150,16 @@ struct FileListView: View {
         errorMessage = "Invalid authorization. Please log out and log back in."
     }
 
+    /// Applies session-wide custom headers to a manually built URLRequest (tus uploads).
+    /// Call-site headers (X-Auth, Tus-*, Content-*, Upload-*) keep winning on collision.
+    private func applyCustomHeaders(to request: inout URLRequest) {
+        for header in CustomHeaderStore.shared.asRequestHeaders() {
+            if request.value(forHTTPHeaderField: header.key) == nil {
+                request.setValue(header.value, forHTTPHeaderField: header.key)
+            }
+        }
+    }
+
     private func fetchFiles(at path: String) {
         // Update display immediately for smooth UI
         currentDisplayPath = path
@@ -1882,6 +1892,7 @@ struct FileListView: View {
         request.setValue("0", forHTTPHeaderField: "Content-Length")
         request.setValue("\(fileSize)", forHTTPHeaderField: "Upload-Length")
         request.setValue(auth.token, forHTTPHeaderField: "X-Auth")
+        applyCustomHeaders(to: &request)
 
         URLSession.shared.dataTask(with: request) { _, _, error in
             DispatchQueue.main.async {
@@ -1906,6 +1917,7 @@ struct FileListView: View {
         request.httpMethod = "HEAD"
         request.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
         request.setValue(auth.token, forHTTPHeaderField: "X-Auth")
+        applyCustomHeaders(to: &request)
 
         URLSession.shared.dataTask(with: request) { _, response, error in
             DispatchQueue.main.async {
@@ -2116,6 +2128,7 @@ struct FileListView: View {
             request.setValue("\(currentOffset)", forHTTPHeaderField: "Upload-Offset")
             request.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
             request.setValue(auth.token, forHTTPHeaderField: "X-Auth")
+            applyCustomHeaders(to: &request)
 
             uploadTask = URLSession.shared.uploadTask(with: request, from: data) { _, response, error in
                 DispatchQueue.main.async {

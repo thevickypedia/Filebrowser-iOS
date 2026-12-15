@@ -97,6 +97,13 @@ struct RemoteThumbnail: View {
     var iconSize: CGFloat
     let baseRequest: Request
 
+    /// Session-wide custom headers merged with the required X-Auth header (X-Auth wins on collision).
+    private var httpHeaders: [String: String] {
+        var headers = CustomHeaderStore.shared.merged(into: [:])
+        headers["X-Auth"] = token
+        return headers
+    }
+
     @State private var image: UIImage?
     @State private var isLoading = false
     @State private var gifData: Data?
@@ -276,7 +283,7 @@ struct RemoteThumbnail: View {
                 let asset = AVURLAsset(
                     url: videoURL,
                     options: [
-                        "AVURLAssetHTTPHeaderFieldsKey": ["X-Auth": token]
+                        "AVURLAssetHTTPHeaderFieldsKey": httpHeaders
                     ]
                 )
                 let imageGenerator = AVAssetImageGenerator(asset: asset)

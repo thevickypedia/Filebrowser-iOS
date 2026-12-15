@@ -20,12 +20,14 @@ struct AdvancedSettings {
     let logOption: LogOptions
     let logLevel: LogLevel
     let verboseLogging: Bool
+    let customHeaders: [CustomHeader]
 }
 
 struct AdvancedSettingsView: View {
     enum Section {
         case advancedSettings
         case loggingSettings
+        case customHeaders
     }
 
     @Binding var cacheImage: Bool
@@ -39,10 +41,71 @@ struct AdvancedSettingsView: View {
     @Binding var logOption: LogOptions
     @Binding var logLevel: LogLevel
     @Binding var verboseLogging: Bool
+    @Binding var customHeaders: [CustomHeader]
+
+    @State private var headerKey = ""
+    @State private var headerValue = ""
 
     @State private var expandedSection: Section?
 
     var body: some View {
+        DisclosureGroup("Custom Headers", isExpanded: Binding(
+            get: { expandedSection == .customHeaders },
+            set: { isExpanding in
+                expandedSection = isExpanding ? .customHeaders : nil
+            }
+        )) {
+            ForEach($customHeaders) { $header in
+                HStack(spacing: 8) {
+                    TextField("Header Key", text: $header.key)
+                        .autocapitalization(.none)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                    TextField("Header Value", text: $header.value)
+                        .autocapitalization(.none)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                    Button(role: .destructive) {
+                        if let index = customHeaders.firstIndex(where: { $0.id == header.id }) {
+                            customHeaders.remove(at: index)
+                            syncCustomHeaders()
+                        }
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(BorderlessButtonStyle())
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("Header Key", text: $headerKey)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                TextField("Header Value", text: $headerValue)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                Button("Add") {
+                    let key = headerKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let value = headerValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !key.isEmpty else { return }
+                    customHeaders.append(CustomHeader(key: key, value: value))
+                    headerKey = ""
+                    headerValue = ""
+                    syncCustomHeaders()
+                }
+                .disabled(headerKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .onSubmit {
+                let key = headerKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !key.isEmpty else { return }
+                customHeaders.append(CustomHeader(key: key, value: headerValue.trimmingCharacters(in: .whitespacesAndNewlines)))
+                headerKey = ""
+                headerValue = ""
+                syncCustomHeaders()
+            }
+        }
+        .onAppear(perform: syncCustomHeaders)
+
         DisclosureGroup("Advanced Settings", isExpanded: Binding(
             get: { expandedSection == .advancedSettings },
             set: { isExpanding in
@@ -98,5 +161,12 @@ struct AdvancedSettingsView: View {
             }
             Toggle("Verbose Logging", isOn: $verboseLogging)
         }
+    }
+
+    /// Pushes the current editor state into the session-wide store so the headers are
+    /// applied to every egress request and persisted across app restarts.
+    private func syncCustomHeaders() {
+        CustomHeaderStore.shared.set(customHeaders)
+        Log.debug("[CustomHeaders] Applied: \(customHeaders.map { "\($0.key): \($0.value)" }.joined(separator: ", "))")
     }
 }
