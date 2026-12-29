@@ -505,9 +505,11 @@ struct FileListView: View {
             CacheSettingsView(
                 logoutHandler: logoutHandler,
                 extensionTypes: extensionTypes,
-                backgroundLogin: backgroundLogin
+                backgroundLogin: backgroundLogin,
+                baseRequest: baseRequest
             )
             .environmentObject(auth)
+            .environmentObject(viewModel)
         }
         .sheet(isPresented: $showAdvancedServerSettings) {
             AdvancedServerSettingsView(

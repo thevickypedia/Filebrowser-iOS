@@ -14,6 +14,9 @@ struct CacheSettingsView: View {
 
     let extensionTypes: ExtensionTypes
     let backgroundLogin: BackgroundLogin
+    let baseRequest: Request
+
+    @EnvironmentObject var viewModel: FileListViewModel
 
     @State private var fileCacheSize: Int64 = 0
     @State private var showClearCacheConfirmation = false
@@ -26,6 +29,9 @@ struct CacheSettingsView: View {
 
     // Display as disappearing labels
     @State private var settingsMessage: ToastMessagePayload?
+
+    @State private var showBuildThumbnails = false
+    @State private var showBuildImageVideoCache = false
 
     func fetchClientStorageInfo() {
         fileCacheSize = FileCache.shared.diskCacheSize()
@@ -72,6 +78,23 @@ struct CacheSettingsView: View {
                 } message: {
                     Text("This will remove the stored cache from \(knownServers.count) servers.")
                 }
+
+                Section {
+                    Button(action: { showBuildThumbnails = true }) {
+                        Label("Build Thumbnails", systemImage: "photo")
+                    }
+                    Button(action: { showBuildImageVideoCache = true }) {
+                        Label("Build Image/Video Cache", systemImage: "film")
+                    }
+                }
+            }
+            .sheet(isPresented: $showBuildThumbnails) {
+                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Thumbnails")
+                    .environmentObject(auth)
+            }
+            .sheet(isPresented: $showBuildImageVideoCache) {
+                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Image/Video Cache")
+                    .environmentObject(auth)
             }
             .navigationTitle("Cache Management")
             .toolbar {
