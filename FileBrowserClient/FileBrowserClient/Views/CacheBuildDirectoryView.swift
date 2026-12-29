@@ -29,6 +29,8 @@ struct CacheBuildDirectoryView: View {
         return path
     }
 
+    private var buildingNow: Bool { manager.isBuilding(currentSheetPath) }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -59,7 +61,7 @@ struct CacheBuildDirectoryView: View {
                         Button(action: { CacheBuildManager.shared.start(at: currentSheetPath, baseRequest: baseRequest, auth: auth, extensionTypes: extensionTypes) }) {
                             HStack { Text("Build").bold(); Image(systemName: "hammer") }
                         }
-                        .disabled(manager.isBuilding)
+                        .disabled(buildingNow)
                     }
                     .padding(.horizontal)
                     .padding(.top)
@@ -99,19 +101,19 @@ struct CacheBuildDirectoryView: View {
                     }
                 }
 
-                if manager.isBuilding {
+                if manager.isBuilding(currentSheetPath) {
                     VStack(spacing: 12) {
-                        ProgressView(value: manager.progress, total: 1.0)
+                        ProgressView(value: manager.progress(for: currentSheetPath)?.progress ?? 0, total: 1.0)
                             .progressViewStyle(.linear)
                             .frame(width: 260)
-                        Text("\(manager.current)/\(manager.total)")
+                        Text("\(manager.progress(for: currentSheetPath)?.current ?? 0)/\(manager.progress(for: currentSheetPath)?.total ?? 0)")
                             .font(.caption)
-                        Text(manager.currentFile)
+                        Text(manager.progress(for: currentSheetPath)?.currentFile ?? "")
                             .font(.caption2)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                         Button("Cancel", role: .destructive) {
-                            CacheBuildManager.shared.cancel()
+                            CacheBuildManager.shared.cancel(path: currentSheetPath)
                         }
                     }
                     .padding()
