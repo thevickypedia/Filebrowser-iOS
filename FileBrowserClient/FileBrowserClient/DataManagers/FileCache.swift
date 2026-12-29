@@ -39,6 +39,12 @@ class FileCache {
         return result
     }
 
+    func exists(for server: String, path: String, modified: String?, fileID: String?) -> Bool {
+        let key = cacheKey(path: path, modified: modified, fileID: fileID)
+        let diskPath = diskCacheURL.appendingPathComponent(key)
+        return fileManager.fileExists(atPath: diskPath.path)
+    }
+
     func store(for server: String, data: Data, path: String, modified: String?, fileID: String?) {
         let key = cacheKey(path: path, modified: modified, fileID: fileID)
         let diskPath = diskCacheURL.appendingPathComponent(key)

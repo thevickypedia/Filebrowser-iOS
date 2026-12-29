@@ -109,59 +109,79 @@ final class CacheBuildManager: ObservableObject {
         group.notify(queue: .main) { completion(collected) }
     }
 
+    /// Processes the next uncached media file for a folder. Already-cached files are
+    /// skipped with an iterative loop — never recursion, which overflowed the stack.
     private func processNext(path: String, index: Int) {
-        guard let job = jobs[path], !job.cancelled else { return }
-        guard index < job.files.count else {
-            var p = progressMap[path] ?? Progress()
-            p.isBuilding = false
-            p.progress = 1.0
-            p.currentFile = "Done"
-            progressMap[path] = p
-            return
-        }
-        let file = job.files[index]
-        var p = progressMap[path] ?? Progress()
-        p.current = index + 1
-        p.currentFile = file.name
-        p.progress = Double(index) / Double(job.files.count)
-        progressMap[path] = p
+        guard let job = jobs[path], !job.cancelled, let auth = job.auth else { return }
 
-        let auth = job.auth!
-        if FileCache.shared.retrieve(for: auth.serverURL, path: file.path, modified: file.modified, fileID: "thumb") != nil {
-            processNext(path: path, index: index + 1)
-            return
-        }
+        // Iterate (never recurse) until we find a file that needs work or run out.
+        var index = index
+        while index < job.files.count {
+            let file = job.files[index]
 
-        if isVideo(file, ext: job.extensionTypes) {
-            guard let url = buildAPIURL(baseURL: auth.serverURL, pathComponents: ["api", "raw", file.path], queryItems: [URLQueryItem(name: "inline", value: "true")]) else {
-                processNext(path: path, index: index + 1); return
+            if FileCache.shared.exists(for: auth.serverURL, path: file.path,
+                                       modified: file.modified, fileID: "thumb") {
+                index += 1
+                continue
             }
-            let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": httpHeaders(auth)])
-            let gen = AVAssetImageGenerator(asset: asset)
-            gen.appliesPreferredTrackTransform = true
-            gen.maximumSize = CGSize(width: 320, height: 320)
-            let time = CMTime(seconds: 1, preferredTimescale: 600)
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let cg = try gen.copyCGImage(at: time, actualTime: nil)
-                    let ui = UIImage(cgImage: cg)
-                    if let data = ui.jpegData(compressionQuality: 0.8) {
-                        FileCache.shared.store(for: auth.serverURL, data: data, path: file.path, modified: file.modified, fileID: "thumb")
-                    }
-                } catch { }
-                DispatchQueue.main.async { if !job.cancelled { self.processNext(path: path, index: index + 1) } }
+
+            if isVideo(file, ext: job.extensionTypes) {
+                guard let url = buildAPIURL(baseURL: auth.serverURL, pathComponents: ["api", "raw", file.path], queryItems: [URLQueryItem(name: "inline", value: "true")]) else {
+                    index += 1
+                    continue
+                }
+                // Valid video file: kick off async generation and return.
+                var p = progressMap[path] ?? Progress()
+                p.current = index + 1
+                p.currentFile = file.name
+                p.progress = Double(index) / Double(job.files.count)
+                progressMap[path] = p
+
+                let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": httpHeaders(auth)])
+                let gen = AVAssetImageGenerator(asset: asset)
+                gen.appliesPreferredTrackTransform = true
+                gen.maximumSize = CGSize(width: 320, height: 320)
+                let time = CMTime(seconds: 1, preferredTimescale: 600)
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let cg = try gen.copyCGImage(at: time, actualTime: nil)
+                        let ui = UIImage(cgImage: cg)
+                        if let data = ui.jpegData(compressionQuality: 0.8) {
+                            FileCache.shared.store(for: auth.serverURL, data: data, path: file.path, modified: file.modified, fileID: "thumb")
+                        }
+                    } catch { }
+                    DispatchQueue.main.async { if !job.cancelled { self.processNext(path: path, index: index + 1) } }
+                }
+                return
             }
-        } else {
+
             guard let prepared = job.baseRequest?.prepare(pathComponents: ["api", "preview", "thumb", file.path], queryItems: [URLQueryItem(name: "inline", value: "true")], headers: [RequestHeader(key: "X-Auth", value: auth.token)], timeout: RequestTimeout(request: Constants.thumbnailRequestTimeout, resource: Constants.thumbnailResourceTimeout)) else {
-                processNext(path: path, index: index + 1); return
+                index += 1
+                continue
             }
-            prepared.session.dataTask(with: prepared.request) { data, _, _ in
-                if let data = data {
+            // Valid image file: kick off async request and return.
+            var p = progressMap[path] ?? Progress()
+            p.current = index + 1
+            p.currentFile = file.name
+            p.progress = Double(index) / Double(job.files.count)
+            progressMap[path] = p
+
+            prepared.session.dataTask(with: prepared.request) { data, response, _ in
+                if let data = data, (response as? HTTPURLResponse)?.statusCode == 200 {
                     FileCache.shared.store(for: auth.serverURL, data: data, path: file.path, modified: file.modified, fileID: "thumb")
                 }
                 DispatchQueue.main.async { if !job.cancelled { self.processNext(path: path, index: index + 1) } }
             }.resume()
+            return
         }
+
+        // Reached the end of the list.
+        var p = progressMap[path] ?? Progress()
+        p.isBuilding = false
+        p.current = job.files.count
+        p.progress = 1.0
+        p.currentFile = "Done"
+        progressMap[path] = p
     }
 
     private func httpHeaders(_ auth: AuthManager) -> [String: String] {
