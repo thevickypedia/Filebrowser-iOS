@@ -475,7 +475,7 @@ struct FileListView: View {
                         Text("Cache Management")
                             .foregroundColor(.blue)
                     } icon: {
-                        Image("material_share_icon")
+                        Image(systemName: "externaldrive")
                             .renderingMode(.template)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
@@ -505,8 +505,8 @@ struct FileListView: View {
             CacheSettingsView(
                 logoutHandler: logoutHandler,
                 extensionTypes: extensionTypes,
-                backgroundLogin: backgroundLogin,
-                baseRequest: baseRequest
+                baseRequest: baseRequest,
+                advancedSettings: advancedSettings
             )
             .environmentObject(auth)
             .environmentObject(viewModel)

@@ -13,8 +13,8 @@ struct CacheSettingsView: View {
     let logoutHandler: (Bool) -> Void
 
     let extensionTypes: ExtensionTypes
-    let backgroundLogin: BackgroundLogin
     let baseRequest: Request
+    let advancedSettings: AdvancedSettings
 
     @EnvironmentObject var viewModel: FileListViewModel
 
@@ -31,7 +31,7 @@ struct CacheSettingsView: View {
     @State private var settingsMessage: ToastMessagePayload?
 
     @State private var showBuildThumbnails = false
-    @State private var showBuildImageVideoCache = false
+    @State private var showBuildImageCache = false
 
     func fetchClientStorageInfo() {
         fileCacheSize = FileCache.shared.diskCacheSize()
@@ -83,17 +83,17 @@ struct CacheSettingsView: View {
                     Button(action: { showBuildThumbnails = true }) {
                         Label("Build Thumbnails", systemImage: "photo")
                     }
-                    Button(action: { showBuildImageVideoCache = true }) {
-                        Label("Build Image/Video Cache", systemImage: "film")
+                    Button(action: { showBuildImageCache = true }) {
+                        Label("Build Images", systemImage: "film")
                     }
                 }
             }
             .sheet(isPresented: $showBuildThumbnails) {
-                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Thumbnails")
+                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Thumbnails", extensionTypes: extensionTypes, advancedSettings: advancedSettings)
                     .environmentObject(auth)
             }
-            .sheet(isPresented: $showBuildImageVideoCache) {
-                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Image/Video Cache")
+            .sheet(isPresented: $showBuildImageCache) {
+                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Images", extensionTypes: extensionTypes, advancedSettings: advancedSettings)
                     .environmentObject(auth)
             }
             .navigationTitle("Cache Management")
