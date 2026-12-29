@@ -82,6 +82,7 @@ struct FileListView: View {
     @State private var isNavigating = false
 
     @State private var showShareSettings: Bool = false
+    @State private var showCacheSettings: Bool = false
     @State private var showAdvancedServerSettings: Bool = false
 
     private var viewMode: ViewMode {
@@ -465,6 +466,26 @@ struct FileListView: View {
                 }
             }
 
+            // Show cache management
+            Section {
+                Button(action: {
+                    showCacheSettings = true
+                }) {
+                    Label {
+                        Text("Cache Management")
+                            .foregroundColor(.blue)
+                    } icon: {
+                        Image("material_share_icon")
+                            .renderingMode(.template)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 24, height: 24)
+                            .foregroundColor(.blue)
+                    }
+                }
+            }
+
+
             // Show advanced settings
             Section {
                 Button {
@@ -479,6 +500,14 @@ struct FileListView: View {
         .onAppear {
             getCurrentSettings()
             fetchUsageInfo()
+        }
+        .sheet(isPresented: $showCacheSettings) {
+            CacheSettingsView(
+                logoutHandler: logoutHandler,
+                extensionTypes: extensionTypes,
+                backgroundLogin: backgroundLogin
+            )
+            .environmentObject(auth)
         }
         .sheet(isPresented: $showAdvancedServerSettings) {
             AdvancedServerSettingsView(

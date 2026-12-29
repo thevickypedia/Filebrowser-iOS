@@ -330,21 +330,6 @@ struct AdvancedServerSettingsView: View {
         }
     }
 
-    private var shouldConfirmClearCache: Bool {
-        knownServers.count > 1 && fileCacheSize > 0
-    }
-
-    private func clearLocalCache() {
-        GlobalThumbnailLoader.shared.clearFailedPath()
-        FileCache.shared.clearDiskCache(auth.serverURL)
-        fetchClientStorageInfo()
-
-        settingsMessage = ToastMessagePayload(
-            text: "🗑️ Cache cleared",
-            color: .yellow
-        )
-    }
-
     var body: some View {
         Form {
             Section {
@@ -389,30 +374,6 @@ struct AdvancedServerSettingsView: View {
                 } label: {
                     Label("Renew Authentication", systemImage: "exclamationmark.triangle")
                 }
-            }
-
-            Section(header: Text("Client Storage")) {
-                SelectableTextView(text: "File Cache: \(formatBytes(fileCacheSize))")
-            }
-
-            Section {
-                Button(role: .destructive) {
-                    if shouldConfirmClearCache {
-                        showClearCacheConfirmation = true
-                    } else {
-                        clearLocalCache()
-                    }
-                } label: {
-                    Label("Clear Local Cache", systemImage: "trash")
-                }
-            }
-            .alert("Clear Local Cache?", isPresented: $showClearCacheConfirmation) {
-                Button("Proceed", role: .destructive) {
-                    clearLocalCache()
-                }
-                Button("Cancel", role: .cancel) { }
-            } message: {
-                Text("This will remove the stored cache from \(knownServers.count) servers.")
             }
 
             // Delete Known Servers Section
