@@ -31,10 +31,6 @@ struct CacheBuildDirectoryView: View {
 
     private var buildingNow: Bool { manager.isBuilding(currentSheetPath) }
 
-    private func folderPath(of file: FileItem) -> String {
-        currentSheetPath == "/" ? "/" + file.name : currentSheetPath + "/" + file.name
-    }
-
     var body: some View {
         NavigationStack {
             ZStack {
@@ -95,11 +91,6 @@ struct CacheBuildDirectoryView: View {
                                                 .foregroundColor(Color(red: 0.2, green: 0.6, blue: 0.9))
                                             Text(file.name)
                                             Spacer()
-                                            if let prog = manager.progress(for: folderPath(of: file)) {
-                                                Text("\(prog.current)/\(prog.total)")
-                                                    .font(.caption)
-                                                    .foregroundColor(prog.isBuilding ? .blue : .gray)
-                                            }
                                             Image(systemName: "chevron.right").foregroundColor(.gray)
                                         }
                                     }
