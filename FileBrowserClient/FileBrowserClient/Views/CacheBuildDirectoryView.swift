@@ -2,13 +2,15 @@
 //  CacheBuildDirectoryView.swift
 //  FileBrowserClient
 //
+//  Created by Vicky on 12/29/26.
+//
 
 import SwiftUI
-import AVFoundation
 
 struct CacheBuildDirectoryView: View {
     @EnvironmentObject var auth: AuthManager
     @EnvironmentObject var viewModel: FileListViewModel
+    @ObservedObject private var manager = CacheBuildManager.shared
 
     let baseRequest: Request
     let title: String
@@ -16,11 +18,6 @@ struct CacheBuildDirectoryView: View {
     let advancedSettings: AdvancedSettings
 
     @State private var sheetPathStack: [FileItem] = []
-    @State private var isBuilding = false
-    @State private var buildProgress: Double = 0
-    @State private var buildTotal: Int = 0
-    @State private var buildCurrent: Int = 0
-    @State private var buildCurrentFile: String = ""
 
     private var currentSheetPath: String {
         if sheetPathStack.isEmpty { return "/" }
@@ -31,9 +28,6 @@ struct CacheBuildDirectoryView: View {
         }
         return path
     }
-
-    private var thumbnailExtensions: [String] { extensionTypes.thumbnailExtensions }
-    private var videoExtensions: [String] { extensionTypes.videoExtensions }
 
     var body: some View {
         NavigationStack {
@@ -62,10 +56,10 @@ struct CacheBuildDirectoryView: View {
 
                         Spacer()
 
-                        Button(action: { startBuild(at: currentSheetPath) }) {
+                        Button(action: { CacheBuildManager.shared.start(at: currentSheetPath, baseRequest: baseRequest, auth: auth, extensionTypes: extensionTypes) }) {
                             HStack { Text("Build").bold(); Image(systemName: "hammer") }
                         }
-                        .disabled(isBuilding)
+                        .disabled(manager.isBuilding)
                     }
                     .padding(.horizontal)
                     .padding(.top)
@@ -105,17 +99,20 @@ struct CacheBuildDirectoryView: View {
                     }
                 }
 
-                if isBuilding {
+                if manager.isBuilding {
                     VStack(spacing: 12) {
-                        ProgressView(value: buildProgress, total: 1.0)
+                        ProgressView(value: manager.progress, total: 1.0)
                             .progressViewStyle(.linear)
                             .frame(width: 260)
-                        Text("\(buildCurrent)/\(buildTotal)")
+                        Text("\(manager.current)/\(manager.total)")
                             .font(.caption)
-                        Text(buildCurrentFile)
+                        Text(manager.currentFile)
                             .font(.caption2)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
+                        Button("Cancel", role: .destructive) {
+                            CacheBuildManager.shared.cancel()
+                        }
                     }
                     .padding()
                     .background(.ultraThinMaterial)
@@ -129,118 +126,5 @@ struct CacheBuildDirectoryView: View {
                 viewModel.getFiles(baseRequest: baseRequest, at: "/", modifySheet: true)
             }
         }
-    }
-
-    private func isMediaFile(_ file: FileItem) -> Bool {
-        let name = file.name.lowercased()
-        return thumbnailExtensions.contains { name.hasSuffix($0) }
-    }
-
-    private func isVideo(_ file: FileItem) -> Bool {
-        let name = file.name.lowercased()
-        return videoExtensions.contains { name.hasSuffix($0) }
-    }
-
-    private func fetchDirectory(at path: String, completion: @escaping ([FileItem]) -> Void) {
-        guard let prepared = baseRequest.prepare(pathComponents: ["api", "resources", path]) else {
-            completion([]); return
-        }
-        prepared.session.dataTask(with: prepared.request) { data, _, _ in
-            guard let data = data,
-                  let result = try? JSONDecoder().decode(ResourceResponse.self, from: data) else {
-                completion([]); return
-            }
-            completion(result.items)
-        }.resume()
-    }
-
-    private func collectMedia(at path: String, completion: @escaping ([FileItem]) -> Void) {
-        var collected: [FileItem] = []
-        let group = DispatchGroup()
-        func walk(_ p: String) {
-            group.enter()
-            fetchDirectory(at: p) { items in
-                for item in items {
-                    if item.isDir {
-                        walk(item.path.hasPrefix("/") ? item.path : "/" + item.path)
-                    } else if isMediaFile(item) {
-                        collected.append(item)
-                    }
-                }
-                group.leave()
-            }
-        }
-        walk(path)
-        group.notify(queue: .main) { completion(collected) }
-    }
-
-    private func startBuild(at path: String) {
-        isBuilding = true
-        buildProgress = 0
-        buildCurrent = 0
-        buildTotal = 0
-        buildCurrentFile = "Scanning..."
-        collectMedia(at: path) { files in
-            self.buildTotal = files.count
-            self.buildCurrentFile = ""
-            guard !files.isEmpty else { self.isBuilding = false; return }
-            self.processNext(files: files, index: 0)
-        }
-    }
-
-    private func processNext(files: [FileItem], index: Int) {
-        guard index < files.count else {
-            isBuilding = false
-            buildProgress = 1.0
-            return
-        }
-        let file = files[index]
-        buildCurrent = index + 1
-        buildCurrentFile = file.name
-        buildProgress = Double(index) / Double(files.count)
-
-        // Skip if cached
-        if FileCache.shared.retrieve(for: auth.serverURL, path: file.path, modified: file.modified, fileID: "thumb") != nil {
-            processNext(files: files, index: index + 1)
-            return
-        }
-
-        if isVideo(file) {
-            // generate via AVAsset
-            guard let url = buildAPIURL(baseURL: auth.serverURL, pathComponents: ["api", "raw", file.path], queryItems: [URLQueryItem(name: "inline", value: "true")]) else {
-                processNext(files: files, index: index + 1); return
-            }
-            let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": httpHeaders()])
-            let gen = AVAssetImageGenerator(asset: asset)
-            gen.appliesPreferredTrackTransform = true
-            gen.maximumSize = CGSize(width: 320, height: 320)
-            let time = CMTime(seconds: 1, preferredTimescale: 600)
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let cg = try gen.copyCGImage(at: time, actualTime: nil)
-                    let ui = UIImage(cgImage: cg)
-                    if let data = ui.jpegData(compressionQuality: 0.8) {
-                        FileCache.shared.store(for: auth.serverURL, data: data, path: file.path, modified: file.modified, fileID: "thumb")
-                    }
-                } catch { }
-                DispatchQueue.main.async { self.processNext(files: files, index: index + 1) }
-            }
-        } else {
-            guard let prepared = baseRequest.prepare(pathComponents: ["api", "preview", "thumb", file.path], queryItems: [URLQueryItem(name: "inline", value: "true")], headers: [RequestHeader(key: "X-Auth", value: auth.token)], timeout: RequestTimeout(request: Constants.thumbnailRequestTimeout, resource: Constants.thumbnailResourceTimeout)) else {
-                processNext(files: files, index: index + 1); return
-            }
-            prepared.session.dataTask(with: prepared.request) { data, _, _ in
-                if let data = data {
-                    FileCache.shared.store(for: auth.serverURL, data: data, path: file.path, modified: file.modified, fileID: "thumb")
-                }
-                DispatchQueue.main.async { self.processNext(files: files, index: index + 1) }
-            }.resume()
-        }
-    }
-
-    private func httpHeaders() -> [String: String] {
-        var h = CustomHeaderStore.shared.merged(into: [:])
-        h["X-Auth"] = auth.token
-        return h
     }
 }
