@@ -73,8 +73,6 @@ struct FileListView: View {
     @State private var sortOption: SortOption = .nameAsc
     @AppStorage("viewMode") private var viewModeRawValue: String = ViewMode.list.rawValue
 
-    @State private var loadingFiles: [String: Bool] = [:] // Track loading state by file path
-
     @State private var displayLimit: Int = Constants.filesDisplayLimit
     @State private var hasLoadedMore = false
 
@@ -170,9 +168,6 @@ struct FileListView: View {
 
         // Reset to initial limit on new directory
         displayLimit = Constants.filesDisplayLimit
-
-        // Clear loading states from previous directory
-        loadingFiles.removeAll()
 
         // Clear all failed paths to allow retry
         GlobalThumbnailLoader.shared.clearFailedPath()
@@ -810,7 +805,7 @@ struct FileListView: View {
                     } else if let error = viewModel.errorMessage {
                         Text("Error: \(error)").foregroundColor(.red)
                     } else {
-                        let sortedFiles = viewModel.sortedFiles(by: sortOption)
+                        let sortedFiles = viewModel.sortedFileList
                         let filesToDisplay = Array(sortedFiles.prefix(displayLimit))
                         Group {
                             if viewMode == .list {
@@ -951,6 +946,7 @@ struct FileListView: View {
         ))
         .onAppear {
             guard auth.isValid else { invalidAuth(); return }
+            viewModel.updateSortOption(sortOption)
 
             if !searchClicked && !searchInProgress {
                 let targetPath = currentPath
@@ -959,13 +955,14 @@ struct FileListView: View {
                 fetchFiles(at: targetPath)
             }
         }
+        .onChange(of: sortOption) { newOption in
+            viewModel.updateSortOption(newOption)
+        }
         .onDisappear {
             if let obs = progressObserver {
                 NotificationCenter.default.removeObserver(obs)
                 progressObserver = nil
             }
-            // Clean up when leaving the view entirely
-            loadingFiles.removeAll()
         }
         .sheet(isPresented: $isSharing) {
             if let filePath = sharePath ?? selectedItems.first {
@@ -1503,7 +1500,6 @@ struct FileListView: View {
                     extensionTypes: extensionTypes,
                     width: style?.gridHeight ?? ViewStyle.listIconSize,
                     height: style?.gridHeight ?? ViewStyle.listIconSize,
-                    loadingFiles: $loadingFiles,
                     iconSize: iconSize,
                     baseRequest: baseRequest
                 )
@@ -1527,7 +1523,6 @@ struct FileListView: View {
                     extensionTypes: extensionTypes,
                     width: style?.gridHeight ?? ViewStyle.listIconSize,
                     height: style?.gridHeight ?? ViewStyle.listIconSize,
-                    loadingFiles: $loadingFiles,
                     iconSize: iconSize,
                     baseRequest: baseRequest
                 )

@@ -93,7 +93,6 @@ struct RemoteThumbnail: View {
     let extensionTypes: ExtensionTypes
     var width: CGFloat = 32
     var height: CGFloat = 32
-    @Binding var loadingFiles: [String: Bool]
     var iconSize: CGFloat
     let baseRequest: Request
 
@@ -134,20 +133,15 @@ struct RemoteThumbnail: View {
             }
         }
         .modifier(ViewVisibilityModifier(onVisible: {
-            // MARK: Only attempt load once per view lifecycle
-            // Keep threshold [0] as tight as possible to avoid loading anything outside current view
             if !loadAttempted {
                 loadAttempted = true
-                // Show spinner immediately for first-frame visibility
                 isLoading = true
-                loadingFiles[file.path] = true
                 loadThumbnail()
             }
         }, threshold: 0))
         .onDisappear {
             image = nil
             gifData = nil
-            loadingFiles.removeValue(forKey: file.path)
             loadAttempted = false
         }
     }
@@ -175,7 +169,6 @@ struct RemoteThumbnail: View {
         GlobalThumbnailLoader.shared.load(filePath: file.path, start: {
             // Start actual loading
             DispatchQueue.main.async {
-                loadingFiles[file.path] = true
                 image = nil
                 gifData = nil
                 isLoading = true
@@ -194,7 +187,6 @@ struct RemoteThumbnail: View {
                     // Don't need to do anything special here
                 }
                 self.isLoading = false
-                self.loadingFiles.removeValue(forKey: file.path)
             }
         })
     }

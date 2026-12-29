@@ -66,10 +66,46 @@ struct DownloadQueueItem: Identifiable {
 }
 
 class FileListViewModel: ObservableObject {
-    @Published var files: [FileItem] = []
+    @Published var files: [FileItem] = [] {
+        didSet {
+            updateSortedList()
+        }
+    }
+
+    private func updateSortedList() {
+        if let option = lastSortOption {
+            self.sortedFileList = performSort(files, by: option)
+        } else {
+            self.sortedFileList = files
+        }
+    }
+
+    func updateSortOption(_ option: SortOption) {
+        lastSortOption = option
+        self.sortedFileList = performSort(files, by: option)
+    }
+
+    private func performSort(_ items: [FileItem], by sortOption: SortOption) -> [FileItem] {
+        items.sorted { firstFile, secondFile in
+            if firstFile.isDir && !secondFile.isDir { return true }
+            if !firstFile.isDir && secondFile.isDir { return false }
+
+            switch sortOption {
+            case .nameAsc: return firstFile.name.localizedStandardCompare(secondFile.name) == .orderedAscending
+            case .nameDesc: return firstFile.name.localizedStandardCompare(secondFile.name) == .orderedDescending
+            case .sizeAsc: return (firstFile.size) < (secondFile.size)
+            case .sizeDesc: return (firstFile.size) > (secondFile.size)
+            case .modifiedAsc: return (firstFile.modified) < (secondFile.modified)
+            case .modifiedDesc: return (firstFile.modified) > (secondFile.modified)
+            }
+        }
+    }
+
     @Published var errorMessage: String?
     @Published var isLoading: Bool = false
     @Published var searchResults: [FileItemSearch] = []
+    @Published var sortedFileList: [FileItem] = []
+    private var lastSortOption: SortOption?
     private var currentTask: Task<Void, Never>?
     @Published var items: [FileItem] = []
     private var _uploadProgress: [String: Double] = [:] // [filePath: progress]
@@ -98,22 +134,6 @@ class FileListViewModel: ObservableObject {
     func configure(token: String, serverURL: String) {
         self.token = token
         self.serverURL = serverURL
-    }
-
-    func sortedFiles(by sortOption: SortOption) -> [FileItem] {
-        files.sorted { firstFile, secondFile in
-            if firstFile.isDir && !secondFile.isDir { return true }
-            if !firstFile.isDir && secondFile.isDir { return false }
-
-            switch sortOption {
-            case .nameAsc: return firstFile.name.localizedStandardCompare(secondFile.name) == .orderedAscending
-            case .nameDesc: return firstFile.name.localizedStandardCompare(secondFile.name) == .orderedDescending
-            case .sizeAsc: return (firstFile.size) < (secondFile.size)
-            case .sizeDesc: return (firstFile.size) > (secondFile.size)
-            case .modifiedAsc: return (firstFile.modified) < (secondFile.modified)
-            case .modifiedDesc: return (firstFile.modified) > (secondFile.modified)
-            }
-        }
     }
 
     func fetchFiles(baseRequest: Request, at path: String) {
