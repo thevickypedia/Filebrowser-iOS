@@ -19,7 +19,7 @@ class FileCache {
         try? fileManager.createDirectory(at: diskCacheURL, withIntermediateDirectories: true)
     }
 
-    private func cacheKey(path: String, modified: String?, fileID: String?) -> String {
+    func cacheKey(path: String, modified: String?, fileID: String?) -> String {
         let safePath = sanitizer(path)
         let safeFileID = sanitizer(fileID?.trimmingCharacters(in: CharacterSet(charactersIn: ".")) ?? "unknown")
         let safeModified = sanitizer(modified ?? "unknown", replacement: "-")
@@ -43,6 +43,14 @@ class FileCache {
         let key = cacheKey(path: path, modified: modified, fileID: fileID)
         let diskPath = diskCacheURL.appendingPathComponent(key)
         return fileManager.fileExists(atPath: diskPath.path)
+    }
+
+    /// All cache keys currently present on disk. Read once per build so lookups stay in memory.
+    func allCacheKeys() -> Set<String> {
+        guard let urls = try? fileManager.contentsOfDirectory(at: diskCacheURL, includingPropertiesForKeys: nil) else {
+            return []
+        }
+        return Set(urls.map { $0.lastPathComponent })
     }
 
     func store(for server: String, data: Data, path: String, modified: String?, fileID: String?) {
