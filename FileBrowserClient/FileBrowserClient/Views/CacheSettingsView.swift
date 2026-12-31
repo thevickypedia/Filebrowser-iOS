@@ -89,12 +89,20 @@ struct CacheSettingsView: View {
                 }
             }
             .sheet(isPresented: $showBuildThumbnails) {
-                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Thumbnails", extensionTypes: extensionTypes, advancedSettings: advancedSettings)
-                    .environmentObject(auth)
+                CacheBuildDirectoryView(
+                    baseRequest: baseRequest,
+                    title: "Build Thumbnails",
+                    extensionTypes: extensionTypes,
+                    advancedSettings: advancedSettings
+                ).environmentObject(auth)
             }
             .sheet(isPresented: $showBuildImageCache) {
-                CacheBuildDirectoryView(baseRequest: baseRequest, title: "Build Images", extensionTypes: extensionTypes, advancedSettings: advancedSettings)
-                    .environmentObject(auth)
+                CacheBuildDirectoryView(
+                    baseRequest: baseRequest,
+                    title: "Build Images",
+                    extensionTypes: extensionTypes,
+                    advancedSettings: advancedSettings
+                ).environmentObject(auth)
             }
             .navigationTitle("Cache Management")
             .toolbar {

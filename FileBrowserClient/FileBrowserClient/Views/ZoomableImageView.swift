@@ -37,7 +37,6 @@ struct ZoomableImageView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .aspectRatio(contentMode: .fit)
                     .scaleEffect(scale * gestureScale)
                     .rotationEffect(rotationAngle)
                     .offset(

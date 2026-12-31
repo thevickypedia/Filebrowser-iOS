@@ -58,7 +58,16 @@ struct CacheBuildDirectoryView: View {
 
                         Spacer()
 
-                        Button(action: { CacheBuildManager.shared.start(at: currentSheetPath, baseRequest: baseRequest, auth: auth, extensionTypes: extensionTypes) }) {
+                        Button(
+                            action: {
+                                CacheBuildManager.shared.start(
+                                    at: currentSheetPath,
+                                    baseRequest: baseRequest,
+                                    auth: auth,
+                                    extensionTypes: extensionTypes
+                                )
+                            }
+                        ) {
                             HStack { Text("Build").bold(); Image(systemName: "hammer") }
                         }
                         .disabled(buildingNow)

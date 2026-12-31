@@ -480,7 +480,6 @@ struct FileListView: View {
                 }
             }
 
-
             // Show advanced settings
             Section {
                 Button {
