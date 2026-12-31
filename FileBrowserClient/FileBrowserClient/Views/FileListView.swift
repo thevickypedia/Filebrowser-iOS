@@ -152,10 +152,9 @@ struct FileListView: View {
     /// Applies session-wide custom headers to a manually built URLRequest (tus uploads).
     /// Call-site headers (X-Auth, Tus-*, Content-*, Upload-*) keep winning on collision.
     private func applyCustomHeaders(to request: inout URLRequest) {
-        for header in CustomHeaderStore.shared.asRequestHeaders() {
-            if request.value(forHTTPHeaderField: header.key) == nil {
-                request.setValue(header.value, forHTTPHeaderField: header.key)
-            }
+        for header in CustomHeaderStore.shared.asRequestHeaders()
+        where request.value(forHTTPHeaderField: header.key) == nil {
+            request.setValue(header.value, forHTTPHeaderField: header.key)
         }
     }
 
@@ -399,7 +398,7 @@ struct FileListView: View {
                             Image("material_share_icon")
                                 .renderingMode(.template)
                                 .resizable()
-                                .aspectRatio(contentMode: .fit)
+                                .scaledToFit()
                                 .frame(width: 24, height: 24)
                                 .foregroundColor(.blue)
                         }
@@ -454,7 +453,7 @@ struct FileListView: View {
                         Image("material_share_icon")
                             .renderingMode(.template)
                             .resizable()
-                            .aspectRatio(contentMode: .fit)
+                            .scaledToFit()
                             .frame(width: 24, height: 24)
                             .foregroundColor(.blue)
                     }
@@ -473,7 +472,7 @@ struct FileListView: View {
                         Image(systemName: "externaldrive")
                             .renderingMode(.template)
                             .resizable()
-                            .aspectRatio(contentMode: .fit)
+                            .scaledToFit()
                             .frame(width: 24, height: 24)
                             .foregroundColor(.blue)
                     }

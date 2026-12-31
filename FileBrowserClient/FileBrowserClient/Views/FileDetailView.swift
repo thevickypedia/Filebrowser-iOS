@@ -223,7 +223,7 @@ struct FileDetailView: View {
                                         Image("material_share_icon")
                                             .renderingMode(.template)
                                             .resizable()
-                                            .aspectRatio(contentMode: .fit)
+                                            .scaledToFit()
                                             .frame(width: 24, height: 24)
                                             .foregroundColor(.blue)
                                         Text("Share")
